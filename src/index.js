@@ -43,25 +43,80 @@ const checkPort = async (port, maxPort = 65535) => {
     require('./config/dbHandler.js').connect();
 
     /**
-     * @route    [HTTP_METHOD] /api/endpoint
-     * @desc     [Short summary of what this endpoint does, e.g., Reads or sets value in smart contract]
-     * @author   [Your Name]
-     * @access   [public/private/auth-required]
-     * @param    {Request}  req  - Express request object. [Describe relevant body/query/params fields]
-     * @param    {Response} res  - Express response object.
-     * @returns  {JSON}          [Describe the JSON structure returned]
-     * @throws   [Error conditions, e.g., 400 on invalid input, 500 on contract failure]
+     * @route    GET /api/contractApiTest
+     * @desc     Fetches name and balance from the deployed smart contract on Sepolia testnet
+     * @author   Assessment Candidate
+     * @access   public
+     * @param    {Request}  req  - Express request object
+     * @param    {Response} res  - Express response object
+     * @returns  {JSON}          Returns contract name and balance
+     * @throws   500 on contract interaction failure
      *
      * @example
      * // Example request
-     * curl -X POST http://localhost:3001/contract/value -H "Content-Type: application/json" -d '{"value": 42}'
+     * curl http://localhost:3001/api/contractApiTest
      *
      * // Example response
      * {
-     *   "message": "Value updated",
-     *   "txHash": "0x..."
+     *   "success": true,
+     *   "contractAddress": "0x1fd3a9d39f946c55da34a87068c085847a6ff810",
+     *   "data": {
+     *     "name": "Sample Name",
+     *     "balance": "1000000000000000000"
+     *   }
      * }
      */
+    app.get('/api/contractApiTest', async (req, res) => {
+        try {
+            const { ethers } = require('ethers');
+            const contractABI = require('./contract/abi.json');
+            
+            // Contract details
+            const contractAddress = '0x1fd3a9d39f946c55da34a87068c085847a6ff810';
+            const rpcUrl = 'wss://sepolia.gateway.tenderly.co';
+            
+            // Connect to Sepolia testnet
+            const provider = new ethers.providers.WebSocketProvider(rpcUrl);
+            
+            // Create contract instance
+            const contract = new ethers.Contract(contractAddress, contractABI, provider);
+            
+            // Fetch data from contract
+            const name = await contract.getName();
+            const balance = await contract.getBalance();
+            
+            // Log to console as required
+            console.log('\n=== Smart Contract Data Fetched ===');
+            console.log('Contract Address:', contractAddress);
+            console.log('Name:', name);
+            console.log('Balance (wei):', balance.toString());
+            console.log('Balance (ETH):', ethers.utils.formatEther(balance));
+            console.log('===================================\n');
+            
+            // Close the WebSocket connection
+            provider.destroy();
+            
+            // Return response
+            res.json({
+                success: true,
+                contractAddress: contractAddress,
+                chainId: '11155111 (Sepolia)',
+                data: {
+                    name: name,
+                    balanceWei: balance.toString(),
+                    balanceETH: ethers.utils.formatEther(balance)
+                }
+            });
+            
+        } catch (error) {
+            console.error('Error fetching contract data:', error.message);
+            res.status(500).json({
+                success: false,
+                error: 'Failed to fetch contract data',
+                message: error.message
+            });
+        }
+    });
 
     // Serve static files in production
     if (process.env.NODE_ENV === 'production') {
